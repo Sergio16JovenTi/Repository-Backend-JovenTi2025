@@ -1,96 +1,124 @@
-const mongoose = require('mongoose');
-const express = require('express');
-const cors = require('cors');
+// =======================
+// 🎮 BACKEND BIBLIOTECA DE VIDEOJUEGOS
+// =======================
+
+// Importar dependencias
+const express = require("express");
+const mongoose = require("mongoose");
+const cors = require("cors");
+
+console.log("=> Iniciando servidor de videojuegos...");
 
 const app = express();
 const port = 3000;
 
+// Middleware
 app.use(express.json());
 app.use(cors());
 
-const MONGO_URL = "mongodb+srv://jacobogarcesoquendo:aFJzVMGN3o7fA38A@cluster0.mqwbn.mongodb.net/{sergiogutierrezgonzalez}"
+// =======================
+// 🔗 Conexión a MongoDB
+// =======================
+const URL_DB = "mongodb+srv://jacobogarcesoquendo:aFJzVMGN3o7fA38A@cluster0.mqwbn.mongodb.net/samueldavidcanoguzman?retryWrites=true&w=majority";
 
+mongoose
+  .connect(URL_DB)
+  .then(() => console.log("✅ Conectado a MongoDB"))
+  .catch((err) => console.error("❌ Error al conectar con MongoDB:", err.message));
 
-mongoose.connect(MONGO_URL)
-    .then(() => {
-        console.log("Conexion a MongoDB exitosa");
-    })
-    .catch((error) => {
-        console.error("Error al conectar a MongoDB:", error);
-    });
-
-app.listen(port, () => {
-    console.log(`Server running on port ${port}`);
+// =======================
+// 🧩 MODELO DE DATOS (Game)
+// =======================
+// Define la estructura de cada videojuego dentro de la colección "games"
+const gameSchema = new mongoose.Schema({
+  titulo: { type: String, required: true },
+  descripcion: { type: String },
+  genero: { type: String },
+  plataforma: { type: String },
+  imagen: { type: String }, // URL o base64 de la portada del juego
 });
 
-//Modelo de Skill
-const Skill = mongoose.model("Skill",{
-    nombre: {type: String, required: true},
-    nivel: {type: String, default: "Basico"},
-})
+const Game = mongoose.model("Game", gameSchema);
 
-app.post("/skills",async (req,res) =>{
-    try{
-        const newSkill = new Skill(req.body);
-        await newSkill.save();
-        res.status(201).json({message: "Skill creada", newSkill});
-    }catch(error){
-        res.status(400).json({error: error.message});
+// =======================
+// 📦 ENDPOINTS CRUD
+// =======================
+
+// ✅ Crear un nuevo juego
+app.post("/games", async (req, res) => {
+  try {
+    const { titulo, descripcion, genero, plataforma, imagen } = req.body;
+
+    if (!titulo) {
+      return res.status(400).json({ error: "El campo 'titulo' es obligatorio" });
     }
-})
 
-app.get("/skills", async (req, res) =>{
-    const listSkills = await Skill.find();
-    res.status(200).json({listSkills});
-})
+    const newGame = new Game({
+      titulo,
+      descripcion,
+      genero,
+      plataforma,
+      imagen,
+    });
 
-app.get("/skills/:id", async (req, res) =>{
-    try{
-        const id = req.params.id;
-        const skill = await Skill.findById(id);
+    await newGame.save();
+    res.status(201).json({ message: "🎮 Juego agregado exitosamente", data: newGame });
+  } catch (error) {
+    console.error("❌ Error al crear juego:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
 
-        // // Buscar por nombre
-        // const skills = await Skill.find({ nombre: "JavaScript" });
+// 📖 Obtener todos los juegos
+app.get("/games", async (req, res) => {
+  try {
+    const games = await Game.find();
+    res.json(games);
+  } catch (error) {
+    console.error("❌ Error al obtener juegos:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
 
-        if(!skill){
-            return res.status(404).json({message: "Skill no encontrada"});
-        }
+// ✏️ Actualizar un juego por ID
+app.put("/games/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
 
-        res.status(200).json({message: "Skill encontrada", skill: skill});
-    }catch(error){
-        res.status(400).json({error: error.message});
+    const updatedGame = await Game.findByIdAndUpdate(id, updates, { new: true });
+
+    if (!updatedGame) {
+      return res.status(404).json({ error: "Juego no encontrado" });
     }
-})
 
-app.delete("/skills/:id", async (req, res) =>{
-    try{
-        const id = req.params.id;
-        const skill = await Skill.findByIdAndDelete(id);
+    res.json({ message: "🛠️ Juego actualizado correctamente", data: updatedGame });
+  } catch (error) {
+    console.error("❌ Error al actualizar juego:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
 
-        if(!skill){
-            return res.status(404).json({message: "Skill no encontrada"});
-        }
+// 🗑️ Eliminar un juego por ID
+app.delete("/games/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const deletedGame = await Game.findByIdAndDelete(id);
 
-        res.status(200).json({message: "Skill eliminada", skill: skill});
-    }catch(error){
-        res.status(400).json({error: error.message});
+    if (!deletedGame) {
+      return res.status(404).json({ error: "Juego no encontrado" });
     }
-})
 
-app.put("/skills/:id", async (req, res) =>{
-    try{
-        const id = req.params.id;
-        const skill = await Skill.findByIdAndUpdate(id, req.body);
+    res.json({ message: "🗑️ Juego eliminado correctamente" });
+  } catch (error) {
+    console.error("❌ Error al eliminar juego:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
 
-        if(!skill){
-            return res.status(404).json({message: "Skill no encontrada"});
-        }
-
-        res.status(200).json({message: "Skill actualizada", skill: skill});
-    }catch(error){
-        res.status(400).json({error: error.message});
-    }
-})
-
-
-
+// =======================
+// 🚀 INICIAR SERVIDOR
+// =======================
+app.listen(port, () => {
+  console.log(`✅ Servidor de videojuegos corriendo en http://localhost:${port}`);
+});
